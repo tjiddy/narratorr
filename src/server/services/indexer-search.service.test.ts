@@ -511,7 +511,7 @@ describe('IndexerSearchService', () => {
       expect(results).toHaveLength(1);
       expect(results[0]!.title).toBe('Proxied Book');
       expect(mockSettingsService.get).toHaveBeenCalledWith('network');
-      expect(createSpy).toHaveBeenCalledWith(proxyIndexer, 'socks5://proxy:1080');
+      expect(createSpy).toHaveBeenCalledWith(proxyIndexer, 'socks5://proxy:1080', expect.objectContaining({ onMamIdRotated: expect.any(Function) }));
     });
 
     it('searchAll catches ProxyError and continues with other indexers', async () => {

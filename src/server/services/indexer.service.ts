@@ -5,6 +5,7 @@ import { indexers } from '@db/schema.js';
 import {
   INDEXER_ADAPTER_FACTORIES,
   type IndexerAdapter,
+  type IndexerAdapterHooks,
   type IndexerTestResult,
 } from '@core/index.js';
 import type { SettingsService } from './settings.service.js';
@@ -30,6 +31,12 @@ export type { LanAllowlist } from '@core/utils/download-url.js';
 
 type NewIndexer = typeof indexers.$inferInsert;
 
+/**
+ * MAM rotates mam_id on every response, and a search sweep makes one request every couple of
+ * seconds. A replaced value stays valid for weeks, so a stored value up to this old is still good.
+ */
+export const MAM_ID_PERSIST_INTERVAL_MS = 60 * 60 * 1000;
+
 /** The synchronous gate verdict, plus everything the caller needs to report and later commit. */
 export interface IndexerAttemptDecision {
   allowed: boolean;
@@ -43,12 +50,13 @@ export class IndexerService {
   // The search breaker (#2376). It lives here, not on the search service, because the clears
   // (AC17) and the health-probe recovery hook (AC7) are all writes this class already owns.
   private failures: IndexerFailureTracker;
+  private mamIdPersistedAt = new Map<number, number>();
 
   constructor(
     private db: Db,
     private log: FastifyBaseLogger,
     private settingsService?: SettingsService,
-    clock: () => number = Date.now,
+    private clock: () => number = Date.now,
   ) {
     this.failures = new IndexerFailureTracker(clock);
   }
@@ -259,14 +267,16 @@ export class IndexerService {
       const proxyUrl = await this.getProxyUrl();
       // Ensure settings are decrypted before creating the adapter.
       const decrypted = this.decryptRow(indexer);
-      adapter = this.createAdapter(decrypted, proxyUrl);
+      adapter = this.createAdapter(decrypted, proxyUrl, {
+        onMamIdRotated: (expected, next) => this.persistRotatedMamId(indexer.id, expected, next),
+      });
       this.adapters.set(indexer.id, adapter);
     }
 
     return adapter;
   }
 
-  private createAdapter(indexer: IndexerRow, proxyUrl?: string): IndexerAdapter {
+  private createAdapter(indexer: IndexerRow, proxyUrl?: string, hooks?: IndexerAdapterHooks): IndexerAdapter {
     const factory = INDEXER_ADAPTER_FACTORIES[indexer.type as keyof typeof INDEXER_ADAPTER_FACTORIES];
     if (!factory) {
       throw new Error(`Unknown indexer type: ${indexer.type}`);
@@ -283,7 +293,40 @@ export class IndexerService {
     const effectiveProxyUrl = useProxy ? proxyUrl : undefined;
 
     this.log.debug({ indexer: indexer.name, type: indexer.type, proxied: !!effectiveProxyUrl }, 'Creating indexer adapter');
-    return factory(settings, indexer.name, effectiveProxyUrl);
+    return factory(settings, indexer.name, effectiveProxyUrl, hooks);
+  }
+
+  /**
+   * Compare-and-swap: write only while the row still holds `expected`, so an in-flight request on a
+   * stale adapter cannot overwrite a mam_id the operator just pasted. Not a repair signal — a
+   * rotation only happens on a successful response, which the search path already records.
+   */
+  private async persistRotatedMamId(id: number, expected: string, next: string): Promise<boolean> {
+    const now = this.clock();
+    const last = this.mamIdPersistedAt.get(id);
+    if (last !== undefined && now - last < MAM_ID_PERSIST_INTERVAL_MS) return false;
+    // Claimed before the first await so concurrent rotations cannot both write.
+    this.mamIdPersistedAt.set(id, now);
+    const release = () => {
+      if (last === undefined) this.mamIdPersistedAt.delete(id);
+      else this.mamIdPersistedAt.set(id, last);
+    };
+    try {
+      const row = await this.getById(id);
+      const settings = (row?.settings ?? {}) as Record<string, unknown>;
+      if (settings.mamId !== expected) {
+        release();
+        this.log.debug({ id }, 'Skipped persisting rotated mam_id — stored value changed since the adapter was built');
+        return false;
+      }
+      await this.persistObservedSettings(id, { ...settings, mamId: next });
+      this.log.debug({ id }, 'Persisted rotated mam_id');
+      return true;
+    } catch (error: unknown) {
+      release();
+      this.log.warn({ id, error: serializeError(error) }, 'Failed to persist rotated mam_id');
+      return false;
+    }
   }
 
   clearAdapterCache(): void {

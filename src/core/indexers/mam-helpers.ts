@@ -75,3 +75,17 @@ export function parseMamSize(raw: string | number | undefined): number | undefin
 
   return Math.round(num * multiplier);
 }
+
+/**
+ * MAM answers every authenticated request with a fresh `mam_id` in Set-Cookie. The value a client
+ * keeps sending instead eventually stops authenticating ("not signed in / Other error") while the
+ * session itself stays listed as live — observed ~60 days after creation, 2026-11-25.
+ */
+export function readRotatedMamId(headers: Headers): string | undefined {
+  for (const cookie of headers.getSetCookie()) {
+    const match = /^\s*mam_id=([^;]*)/.exec(cookie);
+    const value = match?.[1]?.trim();
+    if (value && value !== 'deleted') return value;
+  }
+  return undefined;
+}
