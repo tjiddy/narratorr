@@ -21,6 +21,7 @@ import { v1MetadataRoutes } from './metadata.js';
 import { v1SystemRoutes } from './system.js';
 import { v1CapabilitiesRoutes } from './capabilities.js';
 import { v1CompanionEbookRoutes } from './companion-ebook.js';
+import { v1BookCoverRoutes } from './book-cover.js';
 
 // Keep authBypass off so the auth plugin exercises docs exemptions.
 vi.mock('../../config.js', () => ({ config: { authBypass: false, isDev: true } }));
@@ -107,6 +108,7 @@ async function buildApp(urlBase = ''): Promise<FastifyInstance> {
       settingsService: settingsService as never,
       reconciler: { reconcileBook: vi.fn() },
     }, db);
+    await v1BookCoverRoutes(scoped, { bookService: bookService as never }, db);
     // These non-v1 decoys must stay absent from the public spec.
     scoped.get('/api/books', async () => ({ ok: true }));
     scoped.get('/api/v1/system/status', async () => ({ ok: true }));
@@ -284,6 +286,14 @@ describe('v1 OpenAPI spec generation', () => {
     it('documents the publicId path parameter', () => {
       const params = spec.paths['/api/v1/books/{publicId}/companion-epub'].get.parameters ?? [];
       expect(params.map((p: { name: string }) => p.name)).toContain('publicId');
+    });
+  });
+
+  describe('GET /api/v1/books/{publicId}/cover', () => {
+    it('documents the endpoint with its publicId path parameter', () => {
+      const op = spec.paths['/api/v1/books/{publicId}/cover'].get;
+      expect(op).toBeTruthy();
+      expect((op.parameters ?? []).map((p: { name: string }) => p.name)).toContain('publicId');
     });
   });
 
