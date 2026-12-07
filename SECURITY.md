@@ -262,7 +262,7 @@ These decisions are locked by S0 (#1442, part of the Public API v1 epic #1441) a
 | Concern | Decision |
 |---------|----------|
 | **Pagination** | Offset/limit (`limit`, `offset`), reusing `paginationParamsSchema` from `src/shared/schemas/common.ts`. A single-user library is not a feed — cursor pagination is explicitly rejected. The v1 schema does **not** fork a second pagination shape. |
-| **Filter/sort param naming** | camelCase, short, optional (`sortField`, `sortDirection`, `author`, `series`, `narrator`) — never `sort_by` / `filter_author`. Matches `bookListQuerySchema`. |
+| **Filter/sort param naming** | camelCase, short, optional (`sortField`, `sortDirection`, `search`, `author`, `series`, `narrator`) — never `sort_by` / `filter_author`. Matches `bookListQuerySchema`. `search` is a substring match on title, series, or author; it skips the genre match the internal library search does, so a free-text query stays a lookup. |
 | **Error envelope** | `{ error: { code, message } }` — an object with a stable machine-readable `code` and human-readable `message`, never a bare string. **v1-only:** the internal `/api/*` error handler (`src/server/plugins/error-handler.ts`) keeps its existing ad-hoc shape and is **not** retrofitted. |
 | **List response** | `{ data, total }` (never a bare array), aligning with the existing `PaginatedResponse<T>`. |
 | **Date format** | ISO 8601 strings. Fastify + `fastify-type-provider-zod` already serialize `Date → ISO` automatically; no new serialization code is needed. |
