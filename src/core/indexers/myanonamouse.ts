@@ -19,7 +19,7 @@ import { getUserAgent } from '@shared/user-agent.js';
 import type { WedgeMode } from '@shared/schemas/indexer.js';
 import { getErrorMessage } from '@shared/error-message.js';
 import { normalizeBaseUrl } from '@shared/normalize-base-url.js';
-import { parseDoubleEncodedNames, parseMamSize, isMamFreeleech } from './mam-helpers.js';
+import { parseDoubleEncodedNames, parseMamSize, isMamFreeleech, readRotatedMamId } from './mam-helpers.js';
 import { normalizeFormat } from './normalize-format.js';
 import {
   MAM_TORRENT_SENTINEL_PREFIX,
@@ -40,6 +40,11 @@ export interface MAMConfig {
   searchType: string;
   isVip?: boolean | undefined;
   useFreeleechWedge?: WedgeMode | undefined;
+  /**
+   * Persist a rotated mam_id. `expected` is the value last confirmed stored, so the writer can
+   * refuse to clobber a value the operator replaced meanwhile. Resolve true only if it was written.
+   */
+  onMamIdRotated?: ((expected: string, next: string) => Promise<boolean>) | undefined;
 }
 
 const DEFAULT_BASE_URL = 'https://www.myanonamouse.net';
@@ -54,6 +59,8 @@ export class MyAnonamouseIndexer implements IndexerAdapter {
   readonly name: string;
   private baseUrl: string;
   private mamId: string;
+  private storedMamId: string;
+  private onMamIdRotated: MAMConfig['onMamIdRotated'];
   private proxyUrl?: string;
   private searchLanguages: number[];
   private searchType: string;
@@ -62,6 +69,8 @@ export class MyAnonamouseIndexer implements IndexerAdapter {
 
   constructor(config: MAMConfig, name?: string) {
     this.mamId = config.mamId;
+    this.storedMamId = config.mamId;
+    this.onMamIdRotated = config.onMamIdRotated;
     this.baseUrl = normalizeBaseUrl(config.baseUrl || DEFAULT_BASE_URL);
     if (config.proxyUrl !== undefined) this.proxyUrl = config.proxyUrl;
     this.searchLanguages = config.searchLanguages;
@@ -346,6 +355,7 @@ export class MyAnonamouseIndexer implements IndexerAdapter {
       if (!response.ok) {
         throw httpStatusError(response.status, response.statusText);
       }
+      this.adoptRotatedMamId(response.headers);
 
       const body = await response.text();
       return { body, httpStatus: response.status };
@@ -353,6 +363,17 @@ export class MyAnonamouseIndexer implements IndexerAdapter {
       clearTimeout(timeoutId);
       await dispatcher?.close().catch(() => { /* best-effort cleanup */ });
     }
+  }
+
+  /** Switch to MAM's rotated cookie at once; persisting it is best-effort and never fails the request. */
+  private adoptRotatedMamId(headers: Headers): void {
+    const next = readRotatedMamId(headers);
+    if (!next || next === this.mamId) return;
+    this.mamId = next;
+    if (!this.onMamIdRotated) return;
+    this.onMamIdRotated(this.storedMamId, next)
+      .then((stored) => { if (stored) this.storedMamId = next; })
+      .catch(() => { /* the writer logs its own failures; the next rotation retries */ });
   }
 
   /** Map canonical names to MAM IDs; undefined uses cached config and [] disables filtering. */
@@ -431,6 +452,7 @@ export class MyAnonamouseIndexer implements IndexerAdapter {
       if (!response.ok) {
         return undefined;
       }
+      this.adoptRotatedMamId(response.headers);
 
       const buffer = Buffer.from(await response.arrayBuffer());
       return `data:application/x-bittorrent;base64,${buffer.toString('base64')}`;

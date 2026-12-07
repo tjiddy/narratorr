@@ -510,6 +510,7 @@ describe('IndexerService', () => {
           settings: expect.objectContaining({ flareSolverrUrl: 'http://proxy:8191' }),
         }),
         undefined,
+        expect.objectContaining({ onMamIdRotated: expect.any(Function) }),
       );
     });
 
@@ -528,6 +529,7 @@ describe('IndexerService', () => {
           settings: expect.objectContaining({ flareSolverrUrl: 'http://proxy:8191' }),
         }),
         undefined,
+        expect.objectContaining({ onMamIdRotated: expect.any(Function) }),
       );
     });
 
@@ -546,6 +548,7 @@ describe('IndexerService', () => {
           settings: expect.objectContaining({ flareSolverrUrl: 'http://proxy:8191' }),
         }),
         undefined,
+        expect.objectContaining({ onMamIdRotated: expect.any(Function) }),
       );
     });
 
@@ -618,7 +621,7 @@ describe('IndexerService', () => {
 
       await proxyService.getAdapter(proxyIndexer);
 
-      expect(createSpy).toHaveBeenCalledWith(proxyIndexer, 'socks5://proxy:1080');
+      expect(createSpy).toHaveBeenCalledWith(proxyIndexer, 'socks5://proxy:1080', expect.objectContaining({ onMamIdRotated: expect.any(Function) }));
     });
 
     it('createAdapter omits proxyUrl when indexer has useProxy false', async () => {
@@ -631,7 +634,7 @@ describe('IndexerService', () => {
       await proxyService.getAdapter(noProxyIndexer);
 
       // The service passes global proxy config inward; `useProxy` controls what reaches the factory.
-      expect(createSpy).toHaveBeenCalledWith(noProxyIndexer, 'socks5://proxy:1080');
+      expect(createSpy).toHaveBeenCalledWith(noProxyIndexer, 'socks5://proxy:1080', expect.objectContaining({ onMamIdRotated: expect.any(Function) }));
       const { INDEXER_ADAPTER_FACTORIES } = await import('@core/index.js');
       const factorySpy = vi.spyOn(INDEXER_ADAPTER_FACTORIES, 'abb');
 
@@ -643,6 +646,7 @@ describe('IndexerService', () => {
         expect.objectContaining({ useProxy: false }),
         'AudioBookBay',
         undefined,
+        expect.objectContaining({ onMamIdRotated: expect.any(Function) }),
       );
       factorySpy.mockRestore();
     });
@@ -666,6 +670,7 @@ describe('IndexerService', () => {
         expect.objectContaining({ useProxy: true }),
         'AudioBookBay',
         undefined,
+        expect.objectContaining({ onMamIdRotated: expect.any(Function) }),
       );
       factorySpy.mockRestore();
     });
