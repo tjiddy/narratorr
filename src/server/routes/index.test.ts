@@ -75,6 +75,7 @@ vi.mock('./retry-import.js', () => ({ retryImportRoute: vi.fn() }));
 vi.mock('./v1/capabilities.js', () => ({ v1CapabilitiesRoutes: vi.fn() }));
 vi.mock('./companion-ebook.js', () => ({ companionEbookRoutes: vi.fn() }));
 vi.mock('./v1/companion-ebook.js', () => ({ v1CompanionEbookRoutes: vi.fn() }));
+vi.mock('./v1/book-cover.js', () => ({ v1BookCoverRoutes: vi.fn() }));
 vi.mock('./v1/metadata.js', () => ({ v1MetadataRoutes: vi.fn() }));
 vi.mock('./settings.js', () => ({ settingsRoutes: vi.fn() }));
 vi.mock('./library-scan.js', () => ({ libraryScanRoutes: vi.fn() }));
@@ -84,8 +85,8 @@ vi.mock('@core/utils/audio-processor.js', () => ({ detectFfmpegPath: vi.fn(), pr
 vi.mock('@core/indexers/proxy.js', () => ({ resolveProxyIp: vi.fn() }));
 
 describe('routeRegistry', () => {
-  it('contains all 41 route factories', () => {
-    expect(routeRegistry).toHaveLength(41);
+  it('contains all 42 route factories', () => {
+    expect(routeRegistry).toHaveLength(42);
   });
 
   it('every entry is a function', () => {
@@ -152,6 +153,16 @@ describe('routeRegistry', () => {
       settingsService: svc(services, 'settings'),
       reconciler: svc(services, 'companionEbook'),
     }, db);
+  });
+
+  it('composes v1BookCoverRoutes exactly once, with { bookService } and the db', async () => {
+    const { v1BookCoverRoutes } = await import('./v1/book-cover.js');
+    (v1BookCoverRoutes as unknown as Mock).mockClear();
+
+    const { app, services, db } = await driveCompositionRoot();
+
+    expect(v1BookCoverRoutes as unknown as Mock).toHaveBeenCalledTimes(1);
+    expect(v1BookCoverRoutes as unknown as Mock).toHaveBeenCalledWith(app, { bookService: svc(services, 'book') }, db);
   });
 
   it('composes settingsRoutes with the live reconciler as its 5th argument', async () => {

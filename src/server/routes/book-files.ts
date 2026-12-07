@@ -1,7 +1,7 @@
-import { readdir, readFile, stat } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { stat } from 'node:fs/promises';
+import { relative } from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import { serveCoverFromCache, COVER_FILE_REGEX } from '../utils/cover-cache.js';
+import { readBookCover } from '../utils/book-cover.js';
 import { config } from '../config.js';
 import { MAX_COVER_SIZE } from '@shared/constants.js';
 import type { BookService, SettingsService, ConnectorService } from '../services/index.js';
@@ -25,29 +25,12 @@ export async function bookFilesRoute(app: FastifyInstance, bookService: BookServ
         return reply.status(404).send({ error: 'Book not found' });
       }
 
-      if (book.path) {
-        const entries = await readdir(book.path);
-        const coverFile = entries.find(f => COVER_FILE_REGEX.test(f));
-        if (coverFile) {
-          const mime = coverFile.endsWith('.png') ? 'image/png'
-            : coverFile.endsWith('.webp') ? 'image/webp'
-            : 'image/jpeg';
-          const data = await readFile(join(book.path, coverFile));
-          return reply
-            .header('Content-Type', mime)
-            .header('Cache-Control', 'public, max-age=86400')
-            .send(data);
-        }
-      }
-
-      if (book.coverUrl) {
-        const cached = await serveCoverFromCache(id, config.configPath);
-        if (cached) {
-          return reply
-            .header('Content-Type', cached.mime)
-            .header('Cache-Control', 'public, max-age=86400')
-            .send(cached.data);
-        }
+      const cover = await readBookCover(book, config.configPath);
+      if (cover) {
+        return reply
+          .header('Content-Type', cover.mime)
+          .header('Cache-Control', 'public, max-age=86400')
+          .send(cover.data);
       }
 
       return reply.status(404).send({ error: 'No cover image' });
