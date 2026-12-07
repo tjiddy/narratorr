@@ -97,6 +97,7 @@ import { v1MetadataRoutes } from './v1/metadata.js';
 import { v1SystemRoutes } from './v1/system.js';
 import { v1CapabilitiesRoutes } from './v1/capabilities.js';
 import { v1CompanionEbookRoutes } from './v1/companion-ebook.js';
+import { v1BookCoverRoutes } from './v1/book-cover.js';
 
 // DI types live below routes; re-export them here for existing route consumers.
 import type { Services } from '../services/di.js';
@@ -323,6 +324,7 @@ const routeRegistry: RouteFactory[] = [
     settingsService: s.settings,
     reconciler: s.companionEbook,
   }, db),
+  (app, s, db) => v1BookCoverRoutes(app, { bookService: s.book }, db),
 ];
 
 export { routeRegistry };
