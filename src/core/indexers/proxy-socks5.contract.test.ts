@@ -239,8 +239,10 @@ describe('#2484 SOCKS5 failure classification', () => {
     const promise = fetchWithProxyAgent(origin.url('/ok'), { proxyUrl: socks.url });
 
     // undici's internal ceiling fires long before INDEXER_TIMEOUT_MS, so this lands in the generic
-    // `Proxy connection failed:` arm rather than the `Proxy timed out after Ns` one.
-    await expect(promise).rejects.toThrow(/SOCKS5 authentication timeout/i);
+    // `Proxy connection failed:` arm rather than the `Proxy timed out after Ns` one. undici's own
+    // wording moved between minors ("SOCKS5 authentication timeout" <8.12, "Connect Timeout Error"
+    // after), so pin only the arm and that it names a timeout.
+    await expect(promise).rejects.toThrow(/^Proxy connection failed: .*timeout/i);
     await expect(promise).rejects.toThrow(ProxyError);
   }, 20_000);
 
