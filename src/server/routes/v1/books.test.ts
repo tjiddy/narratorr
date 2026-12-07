@@ -175,6 +175,28 @@ describe('v1 books routes', () => {
       expect(pagination).toEqual({ limit: 25, offset: 50 });
     });
 
+    it('forwards a trimmed search with genre matching off, and omits both when search is absent', async () => {
+      await app.inject({ method: 'GET', url: '/api/v1/books?search=%20Manacled%20', headers: keyHeaders });
+      await app.inject({ method: 'GET', url: '/api/v1/books', headers: keyHeaders });
+
+      const calls = (bookListService.getAll as Mock).mock.calls;
+      const withSearch = calls[0]![2] as Record<string, unknown>;
+      const without = calls[1]![2] as Record<string, unknown>;
+      expect(withSearch).toMatchObject({ search: 'Manacled', searchGenres: false, exactStatus: true });
+      expect(without).not.toHaveProperty('search');
+      expect(without).not.toHaveProperty('searchGenres');
+    });
+
+    it.each(['/api/v1/books?search=', '/api/v1/books?search=%20%20', `/api/v1/books?search=${'a'.repeat(501)}`])(
+      'rejects a blank or over-long search (%s) with a 400 v1 envelope and never queries',
+      async (url) => {
+        const res = await app.inject({ method: 'GET', url, headers: keyHeaders });
+        expect(res.statusCode).toBe(400);
+        expectV1Envelope(res.json());
+        expect(bookListService.getAll as Mock).not.toHaveBeenCalled();
+      },
+    );
+
     it('returns empty data with the correct total when offset is past the end', async () => {
       (bookListService.getAll as Mock).mockResolvedValue({ data: [], total: 5 });
 

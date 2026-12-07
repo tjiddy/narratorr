@@ -210,7 +210,7 @@ export async function v1BooksRoutes(app: FastifyInstance, deps: V1BooksRouteDeps
           },
         },
         async (request) => {
-          const { limit, offset, status, author, series, narrator, sortField, sortDirection } = request.query;
+          const { limit, offset, status, search, author, series, narrator, sortField, sortDirection } = request.query;
           // exactOptionalPropertyTypes requires conditional spreads, not explicit undefined.
           const pagination = {
             ...(limit !== undefined && { limit }),
@@ -218,6 +218,7 @@ export async function v1BooksRoutes(app: FastifyInstance, deps: V1BooksRouteDeps
           };
           const options = {
             exactStatus: true,
+            ...(search !== undefined && { search, searchGenres: false }),
             ...(author !== undefined && { author }),
             ...(series !== undefined && { series }),
             ...(narrator !== undefined && { narrator }),

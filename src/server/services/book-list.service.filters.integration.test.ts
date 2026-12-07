@@ -19,11 +19,13 @@ async function seedBook(db: Db, opts: {
   seriesName?: string | null;
   authorNames?: string[];
   narratorNames?: string[];
+  genres?: string[];
 }): Promise<number> {
   const [book] = await db.insert(books).values({ publicId: generatePublicId('bk'),
     title: opts.title,
     status: opts.status ?? 'imported',
     seriesName: opts.seriesName ?? null,
+    genres: opts.genres ?? null,
   }).returning();
   const bookId = book!.id;
 
@@ -266,5 +268,31 @@ describe('BookListService.getAll — scope-expansion parity check (#1143)', () =
     const result = await service.getAll(undefined, undefined, { narrator: 'Michael Kramer' });
     expect(result.total).toBe(1);
     expect(result.data[0]!.id).toBe(target);
+  });
+
+  it('search matches title, series, or author as a substring, case-insensitively, including books with no ASIN', async () => {
+    const byTitle = await seedBook(db, { title: 'Manacled', authorNames: ['SenLinYu'] });
+    const bySeries = await seedBook(db, { title: 'Through Adversity', seriesName: 'Worth the Candle', authorNames: ['Alexander Wales'] });
+    const byAuthor = await seedBook(db, { title: 'Alchemised', authorNames: ['SenLinYu'] });
+    await seedBook(db, { title: 'Dune', authorNames: ['Frank Herbert'] });
+
+    const ids = async (search: string) =>
+      (await service.getAll(undefined, undefined, { search, searchGenres: false })).data.map((b) => b.id).sort();
+
+    expect(await ids('manacl')).toEqual([byTitle]);
+    expect(await ids('CANDLE')).toEqual([bySeries]);
+    expect(await ids('senlin')).toEqual([byTitle, byAuthor].sort());
+  });
+
+  it('search skips genres when searchGenres is false, and still matches them by default', async () => {
+    const genreOnly = await seedBook(db, { title: 'Mistborn', authorNames: ['Brandon Sanderson'], genres: ['Dark Fantasy'] });
+    const titled = await seedBook(db, { title: 'The Dark Tower', authorNames: ['Stephen King'] });
+
+    const off = await service.getAll(undefined, undefined, { search: 'dark', searchGenres: false });
+    expect(off.data.map((b) => b.id)).toEqual([titled]);
+    expect(off.total).toBe(1);
+
+    const byDefault = await service.getAll(undefined, undefined, { search: 'dark' });
+    expect(byDefault.data.map((b) => b.id).sort()).toEqual([genreOnly, titled].sort());
   });
 });
