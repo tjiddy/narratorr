@@ -42,6 +42,8 @@ export type BookV1 = z.infer<typeof bookV1Schema>;
 export const bookV1ListQuerySchema = v1PaginationParamsSchema
   .extend({
     status: bookStatusSchema.optional(),
+    // Substring match on title, series, or any author; unlike `author`/`series` it is not exact.
+    search: z.string().trim().min(1).max(500).optional(),
     author: z.string().optional(),
     series: z.string().optional(),
     narrator: z.string().optional(),

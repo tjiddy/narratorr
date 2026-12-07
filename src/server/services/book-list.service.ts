@@ -32,6 +32,8 @@ function getSlimBookColumns() {
 export interface BookListOptions {
   slim?: boolean;
   search?: string;
+  /** Library search also matches genres; v1 turns that off so a free-text query like "dark" stays a title/author lookup. */
+  searchGenres?: boolean;
   author?: string;
   series?: string;
   narrator?: string;
@@ -52,9 +54,12 @@ export interface BookStats {
 }
 
 /** Omit undefined keys while keeping callers below the cyclomatic-complexity cap. */
-function pickFilters(options?: { search?: string; author?: string; series?: string; narrator?: string }): { search?: string; author?: string; series?: string; narrator?: string } {
-  const out: { search?: string; author?: string; series?: string; narrator?: string } = {};
+interface ListFilters { search?: string; searchGenres?: boolean; author?: string; series?: string; narrator?: string }
+
+function pickFilters(options?: ListFilters): ListFilters {
+  const out: ListFilters = {};
   if (options?.search !== undefined) out.search = options.search;
+  if (options?.searchGenres !== undefined) out.searchGenres = options.searchGenres;
   if (options?.author !== undefined) out.author = options.author;
   if (options?.series !== undefined) out.series = options.series;
   if (options?.narrator !== undefined) out.narrator = options.narrator;
@@ -67,7 +72,7 @@ export class BookListService {
   ) {}
 
   /** Shared DB filters: #365 search excludes narrator; #1143 exact filters run before pagination. */
-  private buildListWhere(status?: BookStatus | LibraryFilterBucket, filters?: { search?: string; author?: string; series?: string; narrator?: string }, exactStatus = false): SQL | undefined {
+  private buildListWhere(status?: BookStatus | LibraryFilterBucket, filters?: ListFilters, exactStatus = false): SQL | undefined {
     const conditions: SQL[] = [];
 
     if (status) {
@@ -84,7 +89,7 @@ export class BookListService {
       conditions.push(or(
         like(books.title, pattern),
         like(books.seriesName, pattern),
-        like(books.genres, pattern),
+        ...(filters.searchGenres === false ? [] : [like(books.genres, pattern)]),
         sql`EXISTS (SELECT 1 FROM book_authors ba JOIN authors a ON a.id = ba.author_id WHERE ba.book_id = ${books.id} AND a.name LIKE ${pattern})`,
       )!);
     }
