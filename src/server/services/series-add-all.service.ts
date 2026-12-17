@@ -33,9 +33,9 @@ const ZERO_BATCH: AddAllSeriesResponse = { requested: 0, created: 0, owned: 0, h
  * runs, so its duplicate check sees the member's recording — not its title and author alone — and
  * the row lands with a cover instead of waiting on the enrichment cron (#2231).
  *
- * Identity is pinned, not adopted: the card's library pool is keyed on `books.seriesName`, so a row
- * created under the provider's series name would never appear on the card the operator was
- * looking at.
+ * Identity is pinned, not adopted: the card's library pool is keyed on the initiating book's
+ * `seriesName`, so a row created under any name that folds apart from it — the provider's, or the
+ * card's own display name — would never appear on the card the operator was looking at.
  */
 export class SeriesAddAllService {
   /**
@@ -68,7 +68,10 @@ export class SeriesAddAllService {
       // Re-read inside the guard: a batch that finished between the identity read and admission
       // would otherwise leave this caller working from a snapshot that predates its rows.
       const card = (await this.deps.seriesCardService.getSeriesForBook(bookId)) ?? identity;
-      ({ created, response } = await this.runBatch(card, log));
+      // Not `card.name`: that is the Hardcover row's display name, which can fold apart from the
+      // spelling the card pools on. Only a vanished initiator falls back to it.
+      const pinnedSeriesName = (await this.deps.bookService.getById(bookId))?.seriesName ?? card.name;
+      ({ created, response } = await this.runBatch(card, pinnedSeriesName, log));
     } finally {
       // Released before the searches so a long indexer run cannot hold the series.
       this.inFlight.delete(seriesId);
@@ -96,6 +99,7 @@ export class SeriesAddAllService {
 
   private async runBatch(
     card: BookSeriesCardData,
+    pinnedSeriesName: string,
     log: FastifyBaseLogger,
   ): Promise<{ created: BookDetail[]; response: AddAllSeriesResponse }> {
     const created: BookDetail[] = [];
@@ -105,7 +109,7 @@ export class SeriesAddAllService {
     // batch — measured against the live library that is ~30-35 lookups plus the metadata service's
     // 200ms throttle in the worst case, which the control's pending state already accounts for.
     for (const selected of selectAddAllMembers(card.members)) {
-      members.push(await this.addMember(card, selected.title.trim(), selected.position as number, created, log));
+      members.push(await this.addMember(card, pinnedSeriesName, selected.title.trim(), selected.position as number, created, log));
     }
 
     const count = (disposition: AddAllMemberResult['disposition']) =>
@@ -125,6 +129,7 @@ export class SeriesAddAllService {
 
   private async addMember(
     card: BookSeriesCardData,
+    pinnedSeriesName: string,
     title: string,
     position: number,
     created: BookDetail[],
@@ -138,12 +143,12 @@ export class SeriesAddAllService {
           // Undefined, never null or '': an authorless member must reach the resolver's stricter
           // title-only validation arm rather than search for an empty author.
           author: card.seriesAuthor ?? undefined,
-          seriesName: card.name,
+          seriesName: pinnedSeriesName,
           seriesPosition: position,
         },
         identity: 'pin',
         onReview: 'record-and-hold',
-        provenance: { source: 'manual', reason: { seriesName: card.name }, eventShape: 'resolved' },
+        provenance: { source: 'manual', reason: { seriesName: pinnedSeriesName }, eventShape: 'resolved' },
       }, log);
 
       if (result.outcome === 'created') {

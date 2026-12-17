@@ -17,6 +17,7 @@ import {
 } from './series-card-members.js';
 import { readPositionClearedBookIds, relinkBookToBoundSeries, removeSeriesNameTombstone, seedLocalMembersForUnclaimedBooks } from './book-series-link.js';
 import { upsertHardcoverSeries } from './hardcover-series-upsert.js';
+import { findSeriesRowByKey } from './series-identity.js';
 import { withValidatedBindSet } from './series-bind-admission.js';
 import { usefulString } from './metadata-recording-collapse.js';
 import { normalizeSeriesName } from '../utils/series-normalize.js';
@@ -199,14 +200,8 @@ export class SeriesCardService {
     return rows[0] ?? null;
   }
 
-  private async findCachedSeries(seriesName: string): Promise<SeriesRow | null> {
-    const normalized = normalizeSeriesName(seriesName);
-    const rows = await this.db
-      .select()
-      .from(series)
-      .where(eq(series.normalizedName, normalized))
-      .limit(1);
-    return rows[0] ?? null;
+  private findCachedSeries(seriesName: string): Promise<SeriesRow | null> {
+    return findSeriesRowByKey(this.db, normalizeSeriesName(seriesName));
   }
 
   private async resolveViaHardcover(apiKey: string, book: BookForSeriesCard): Promise<HardcoverSeriesData | null> {

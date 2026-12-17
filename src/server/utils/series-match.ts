@@ -12,11 +12,6 @@ export interface MatchedSeriesRef {
   position: number | null;
 }
 
-// Providers inconsistently retain a leading "the" in series names.
-function looseNormalize(normalized: string): string {
-  return normalized.startsWith('the ') ? normalized.slice(4) : normalized;
-}
-
 function toMatchedRef(ref: { name?: string | undefined; asin?: string | undefined; position?: number | undefined }): MatchedSeriesRef {
   const validPosition = ref.position != null && Number.isFinite(ref.position) ? ref.position : null;
   return {
@@ -37,9 +32,7 @@ export function findMatchingSeriesRef(
       return toMatchedRef(product.seriesPrimary);
     }
     if (target.normalizedName && typeof product.seriesPrimary.name === 'string' && product.seriesPrimary.name.length > 0) {
-      const candidate = normalizeSeriesName(product.seriesPrimary.name);
-      const targetLoose = looseNormalize(target.normalizedName);
-      if (candidate === target.normalizedName || looseNormalize(candidate) === targetLoose) {
+      if (normalizeSeriesName(product.seriesPrimary.name) === target.normalizedName) {
         return toMatchedRef(product.seriesPrimary);
       }
     }
@@ -51,12 +44,8 @@ export function findMatchingSeriesRef(
     if (byAsin) return toMatchedRef(byAsin);
   }
   if (target.normalizedName) {
-    const targetLoose = looseNormalize(target.normalizedName);
-    const byName = product.series.find((s) => {
-      if (typeof s.name !== 'string' || s.name.length === 0) return false;
-      const candidate = normalizeSeriesName(s.name);
-      return candidate === target.normalizedName || looseNormalize(candidate) === targetLoose;
-    });
+    const byName = product.series.find((s) =>
+      typeof s.name === 'string' && s.name.length > 0 && normalizeSeriesName(s.name) === target.normalizedName);
     if (byName) return toMatchedRef(byName);
   }
   return null;

@@ -225,7 +225,7 @@ describe('books.user_cleared_fields — persisted shape (DB-backed, #2069)', () 
     async function seedSeriesWithMember(bookId: number, source: 'local' | 'hardcover'): Promise<number> {
       const [seriesRow] = await db
         .insert(series)
-        .values({ publicId: generatePublicId('sr'), name: 'The Cosmere', normalizedName: 'the cosmere' })
+        .values({ publicId: generatePublicId('sr'), name: 'The Cosmere', normalizedName: 'cosmere' })
         .returning();
       const [member] = await db
         .insert(seriesMembers)

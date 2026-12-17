@@ -4,6 +4,7 @@ import type { DbOrTx } from '@db/index.js';
 import { authors, bookAuthors, books, series, seriesMembers } from '@db/schema.js';
 import { normalizeSeriesName } from '../utils/series-normalize.js';
 import { generatePublicId } from '../utils/public-id.js';
+import { findSeriesRowByKey } from './series-identity.js';
 import { normalizeMemberTitleForMatch } from './series-title-match.js';
 import { serializeError } from '../utils/serialize-error.js';
 import { parseClearedFields, serializeClearedFields } from '../utils/cleared-fields.js';
@@ -17,12 +18,8 @@ export interface ReplaceSeriesLinkArgs {
 }
 
 async function resolveSeriesId(tx: DbOrTx, name: string, normalized: string): Promise<number> {
-  const found = await tx
-    .select({ id: series.id })
-    .from(series)
-    .where(eq(series.normalizedName, normalized))
-    .limit(1);
-  if (found.length > 0) return found[0]!.id;
+  const found = await findSeriesRowByKey(tx, normalized);
+  if (found) return found.id;
   const inserted = await tx
     .insert(series)
     .values({ publicId: generatePublicId('sr'), name, normalizedName: normalized })

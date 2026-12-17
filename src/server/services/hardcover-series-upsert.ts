@@ -4,8 +4,12 @@ import { series } from '@db/schema.js';
 import type { SeriesRow } from './types.js';
 import type { HardcoverSeriesData } from '@core/metadata/hardcover.js';
 import { generatePublicId } from '../utils/public-id.js';
+import { collapseSeriesKey, findSeriesRowByKey } from './series-identity.js';
 
-/** Upsert by Hardcover id first, then normalized name, so renames cannot collide. */
+/**
+ * Upsert by Hardcover id first, then normalized name, so renames cannot collide. Re-keying a row
+ * by Hardcover id can land it on a key another row already holds, so both update arms collapse.
+ */
 export async function upsertHardcoverSeries(
   tx: DbOrTx,
   resolved: HardcoverSeriesData,
@@ -29,15 +33,11 @@ export async function upsertHardcoverSeries(
       })
       .where(eq(series.id, existing.id))
       .returning();
+    await collapseSeriesKey(tx, normalized, existing.id);
     return updated[0]!;
   }
-  const byName = await tx
-    .select()
-    .from(series)
-    .where(eq(series.normalizedName, normalized))
-    .limit(1);
-  if (byName.length > 0) {
-    const existing = byName[0]!;
+  const byName = await findSeriesRowByKey(tx, normalized);
+  if (byName) {
     const updated = await tx
       .update(series)
       .set({
@@ -47,8 +47,9 @@ export async function upsertHardcoverSeries(
         lastFetchedAt: new Date(),
         updatedAt: new Date(),
       })
-      .where(eq(series.id, existing.id))
+      .where(eq(series.id, byName.id))
       .returning();
+    await collapseSeriesKey(tx, normalized, byName.id);
     return updated[0]!;
   }
   const inserted = await tx

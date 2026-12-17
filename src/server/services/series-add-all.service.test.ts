@@ -214,11 +214,12 @@ describe('SeriesAddAllService — dispositions', () => {
   // AC12: the pipeline hydrates the race incumbent for the 409 surfaces' benefit; the batch reads
   // only the id, so neither an empty nor a rejecting read may cost the member its `owned` verdict.
   it.each([
-    ['a null incumbent read', vi.fn().mockResolvedValue(null)],
-    ['a rejecting incumbent read', vi.fn().mockRejectedValue(new Error('db handle closed'))],
-  ])('still reports the ASIN race as owned under %s', async (_label, getById) => {
+    ['a null incumbent read', () => Promise.resolve(null)],
+    ['a rejecting incumbent read', () => Promise.reject(new Error('db handle closed'))],
+  ])('still reports the ASIN race as owned under %s', async (_label, incumbentRead) => {
     const deps = makeDeps();
-    deps.bookService.getById = getById as unknown as typeof deps.bookService.getById;
+    // Only the incumbent (31) read is under test; the initiator (1) read is the series-name pin.
+    vi.mocked(deps.bookService.getById).mockImplementation((id: number) => (id === 31 ? incumbentRead() : Promise.resolve(null)));
     vi.mocked(deps.bookService.create).mockRejectedValue(
       new OwnedRecordingError({ existingBookId: 31, title: 'Leviathan Wakes', reason: 'asin-owned' }),
     );
@@ -366,6 +367,59 @@ describe('SeriesAddAllService — dispositions', () => {
     await run(deps);
 
     expect(peak).toBe(1);
+  });
+});
+
+describe('SeriesAddAllService — series name pin', () => {
+  function initiatorSpelledAs(seriesName: string | null): SeriesAddAllDeps {
+    const deps = makeDeps();
+    vi.mocked(deps.bookService.getById).mockImplementation((id: number) =>
+      Promise.resolve(id === 1 ? ({ id: 1, seriesName } as BookDetail) : null));
+    return deps;
+  }
+
+  // The card pools on the initiator's spelling; its display name is the Hardcover row's, which can
+  // fold apart from it, and a row created under that name lands on a different card.
+  it('pins the initiating book\'s series spelling, not the card\'s display name', async () => {
+    const deps = initiatorSpelledAs('Expanse Series, The');
+
+    await run(deps);
+
+    expect(deps.bookService.getById).toHaveBeenCalledWith(1);
+    expect(vi.mocked(deps.bookService.create).mock.calls[0]?.[0]).toMatchObject({ seriesName: 'Expanse Series, The', seriesPosition: 1 });
+  });
+
+  it('records the pinned spelling on a held member\'s event', async () => {
+    const deps = initiatorSpelledAs('Expanse Series, The');
+    vi.mocked(deps.bookService.findDuplicate).mockResolvedValue({
+      verdict: 'review', book: { id: 55 } as BookDetail, hasIncumbent: true, recordingReviewReason: 'narrator-no-signal',
+    });
+
+    await run(deps);
+
+    expect(deps.eventHistory.create).toHaveBeenCalledWith(expect.objectContaining({
+      reason: { seriesName: 'Expanse Series, The', existingBookId: 55, recordingReviewReason: 'narrator-no-signal' },
+    }));
+  });
+
+  it.each([
+    ['vanished', null],
+    ['lost its series name', { id: 1, seriesName: null }],
+  ])('falls back to the card name when the initiator %s', async (_label, initiator) => {
+    const deps = makeDeps();
+    vi.mocked(deps.bookService.getById).mockResolvedValue(initiator as BookDetail | null);
+
+    await run(deps);
+
+    expect(vi.mocked(deps.bookService.create).mock.calls[0]?.[0]).toMatchObject({ seriesName: 'The Expanse' });
+  });
+
+  it('creates nothing and rejects when the initiator read fails', async () => {
+    const deps = makeDeps();
+    vi.mocked(deps.bookService.getById).mockRejectedValue(new Error('db handle closed'));
+
+    await expect(new SeriesAddAllService(deps).addAll(1, { searchImmediately: false }, makeLog())).rejects.toThrow('db handle closed');
+    expect(deps.bookService.create).not.toHaveBeenCalled();
   });
 });
 

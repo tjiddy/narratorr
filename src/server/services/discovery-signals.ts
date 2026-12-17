@@ -1,4 +1,5 @@
 import type { LibrarySignals } from './discovery.service.js';
+import { normalizeSeriesName } from '../utils/series-normalize.js';
 
 const MAX_AUTHOR_STRENGTH = 5;
 
@@ -13,6 +14,12 @@ interface BookRow {
   authorName: string | null;
 }
 
+interface SeriesRun {
+  seriesName: string;
+  authorName: string;
+  positions: number[];
+}
+
 interface NarratorRow {
   bookId: number;
   narratorName: string;
@@ -22,7 +29,7 @@ export function extractSignals(importedBooks: BookRow[], narratorRows: NarratorR
   const authorAffinity = new Map<string, { count: number; strength: number; name: string }>();
   const genreDistribution = new Map<string, number>();
   const durations: number[] = [];
-  const seriesMap = new Map<string, { authorName: string; positions: number[] }>();
+  const seriesMap = new Map<string, SeriesRun>();
 
   for (const row of importedBooks) {
     accumulateBookSignals(row, authorAffinity, genreDistribution, durations, seriesMap);
@@ -40,7 +47,7 @@ function accumulateBookSignals(
   authorAffinity: Map<string, { count: number; strength: number; name: string }>,
   genreDistribution: Map<string, number>,
   durations: number[],
-  seriesMap: Map<string, { authorName: string; positions: number[] }>,
+  seriesMap: Map<string, SeriesRun>,
 ) {
   const { book } = row;
   // Affinity intentionally uses only the primary author.
@@ -69,11 +76,13 @@ function accumulateBookSignals(
   }
 
   if (book.seriesName && book.seriesPosition != null) {
-    const entry = seriesMap.get(book.seriesName);
+    // Keyed on the identity fold, or a split spelling becomes two gapped runs that each suggest the other's owned books.
+    const key = normalizeSeriesName(book.seriesName) || book.seriesName;
+    const entry = seriesMap.get(key);
     if (entry) {
       entry.positions.push(book.seriesPosition);
     } else {
-      seriesMap.set(book.seriesName, { authorName, positions: [book.seriesPosition] });
+      seriesMap.set(key, { seriesName: book.seriesName, authorName, positions: [book.seriesPosition] });
     }
   }
 }
@@ -115,9 +124,9 @@ function detectStep(sorted: number[]): number {
   return minDelta === Infinity ? 1 : minDelta;
 }
 
-function computeSeriesGaps(seriesMap: Map<string, { authorName: string; positions: number[] }>): LibrarySignals['seriesGaps'] {
+function computeSeriesGaps(seriesMap: Map<string, SeriesRun>): LibrarySignals['seriesGaps'] {
   const gaps: LibrarySignals['seriesGaps'] = [];
-  for (const [seriesName, { authorName, positions }] of seriesMap) {
+  for (const { seriesName, authorName, positions } of seriesMap.values()) {
     const sorted = [...new Set(positions)].sort((a, b) => a - b);
     const maxOwned = sorted[sorted.length - 1]!;
     const step = detectStep(sorted);
