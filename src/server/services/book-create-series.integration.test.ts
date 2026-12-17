@@ -59,7 +59,7 @@ describe('BookService.create — a blank series name seeds no series row (#2224)
 
     const seriesRows = await db.select().from(series);
     expect(seriesRows).toHaveLength(1);
-    expect(seriesRows[0]!.normalizedName).toBe('the expanse');
+    expect(seriesRows[0]!.normalizedName).toBe('expanse');
     const members = await db.select().from(seriesMembers).where(eq(seriesMembers.bookId, created.id));
     expect(members).toHaveLength(1);
 

@@ -139,7 +139,7 @@ describe('BookService.fixMatch — integration (#1129 F2)', () => {
     expect(members).toHaveLength(1);
     const seriesRow = (await db.select().from(series).where(eq(series.id, members[0]!.seriesId)))[0]!;
     expect(seriesRow.hardcoverSeriesId).toBeNull();
-    expect(seriesRow.normalizedName).toBe('new series');
+    expect(seriesRow.normalizedName).toBe('new');
     expect(members[0]!.source).toBe('local');
   });
 
@@ -335,7 +335,7 @@ describe('replaceSeriesLink — integration (#1129 F2)', () => {
     const bookId = await insertBookRow('B_NS', 'Standalone');
     const [seriesRow] = await db.insert(series).values({ publicId: generatePublicId('sr'),
       name: 'Old Series',
-      normalizedName: 'old series',
+      normalizedName: 'old',
     }).returning();
     await db.insert(seriesMembers).values({
       seriesId: seriesRow!.id,
@@ -358,7 +358,7 @@ describe('replaceSeriesLink — integration (#1129 F2)', () => {
     const bookId = await insertBookRow('B_RM', 'Rematched');
     const [oldSeries] = await db.insert(series).values({ publicId: generatePublicId('sr'),
       name: 'Old Series',
-      normalizedName: 'old series',
+      normalizedName: 'old',
     }).returning();
     await db.insert(seriesMembers).values({
       seriesId: oldSeries!.id,
@@ -394,7 +394,7 @@ describe('replaceSeriesLink — integration (#1129 F2)', () => {
     const bookId = await insertBookRow('B_REUSE', 'Reuse');
     const [seeded] = await db.insert(series).values({ publicId: generatePublicId('sr'),
       name: 'Seed Series',
-      normalizedName: 'seed series',
+      normalizedName: 'seed',
     }).returning();
 
     await db.transaction(async (tx) => {
@@ -499,7 +499,7 @@ describe('Fix Match onto a Hardcover-canonical series — card outcome (#2150)',
     const [row] = await db.insert(series).values({ publicId: generatePublicId('sr'),
       hardcoverSeriesId: 5523,
       name: 'The Band',
-      normalizedName: 'the band',
+      normalizedName: 'band',
       authorName: 'Nicholas Eames',
       lastFetchedAt: new Date(),
     }).returning();
@@ -571,7 +571,7 @@ describe('Fix Match onto a Hardcover-canonical series — card outcome (#2150)',
       asin: 'B_BR', title: 'Bloody Rose', authors: [{ name: 'Nicholas Eames' }],
       seriesName: 'the band', seriesPosition: 2,
     });
-    const bandRows = await db.select().from(series).where(eq(series.normalizedName, 'the band'));
+    const bandRows = await db.select().from(series).where(eq(series.normalizedName, 'band'));
     expect(bandRows).toHaveLength(1);
     expect(bandRows[0]!.hardcoverSeriesId).toBe(5523);
 

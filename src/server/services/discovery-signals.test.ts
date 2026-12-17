@@ -162,6 +162,34 @@ describe('computeSeriesGaps — fractional position bug (#196)', () => {
     });
   });
 
+  describe('series identity (spellings of one series are one run)', () => {
+    it('folds provider spellings into one run named by the first spelling seen', () => {
+      const books = [
+        makeBook(1, { seriesName: 'The Never After Series', seriesPosition: 1 }),
+        makeBook(2, { seriesName: 'Never After', seriesPosition: 2 }),
+        makeBook(3, { seriesName: 'never after saga', seriesPosition: 3 }),
+        makeBook(4, { seriesName: 'The Never After Series', seriesPosition: 6 }),
+      ];
+
+      const result = extractSignals(books, []);
+
+      expect(result.seriesGaps).toEqual([
+        { seriesName: 'The Never After Series', authorName: 'Brandon Sanderson', missingPositions: [4, 5], maxOwned: 6, nextPosition: 7 },
+      ]);
+    });
+
+    it('keeps names that fold to nothing apart by their raw spelling', () => {
+      const books = [
+        makeBook(1, { seriesName: '三体', seriesPosition: 1 }),
+        makeBook(2, { seriesName: 'Дозоры', seriesPosition: 3 }),
+      ];
+
+      const result = extractSignals(books, []);
+
+      expect(result.seriesGaps.map((g) => [g.seriesName, g.maxOwned])).toEqual([['三体', 1], ['Дозоры', 3]]);
+    });
+  });
+
   describe('end-to-end extractSignals flow', () => {
     it('mix of integer and fractional series returns correct seriesGaps with missingPositions and nextPosition', () => {
       const books = [

@@ -291,7 +291,7 @@ describe('SeriesCardService — unit', () => {
 
     it('runScheduledRefresh returns { refreshed: 0, skipped: 0 } and never fetches when no key', async () => {
       await db.insert(series).values({ publicId: generatePublicId('sr'),
-        name: 'The Band', normalizedName: 'the band', hardcoverSeriesId: 5523, authorName: 'Nicholas Eames',
+        name: 'The Band', normalizedName: 'band', hardcoverSeriesId: 5523, authorName: 'Nicholas Eames',
         lastFetchedAt: new Date(Date.now() - 30 * 86_400_000),
       });
       const fetchSpy = vi.fn();
@@ -309,7 +309,7 @@ describe('SeriesCardService — unit', () => {
     it('matches case-insensitively by title, falls through on empty normalized title, and never double-claims a library book', async () => {
       const bookId = await seedBookWithSeries(db, { title: 'Bloody Rose', seriesName: 'The Band', seriesPosition: 2, authorName: 'Nicholas Eames' });
       const [row] = await db.insert(series).values({ publicId: generatePublicId('sr'),
-        hardcoverSeriesId: 5523, name: 'The Band', normalizedName: 'the band', authorName: 'Nicholas Eames', lastFetchedAt: new Date(),
+        hardcoverSeriesId: 5523, name: 'The Band', normalizedName: 'band', authorName: 'Nicholas Eames', lastFetchedAt: new Date(),
       }).returning();
       await db.insert(seriesMembers).values([
         { seriesId: row!.id, hardcoverBookId: 1002, slug: 'bloody', title: 'BLOODY ROSE', normalizedTitle: 'bloody rose', authorName: 'Nicholas Eames', position: null, source: 'hardcover' },
@@ -371,7 +371,7 @@ describe('SeriesCardService — unit', () => {
     it('cache hit (hardcoverSeriesId present) is served without a fetch', async () => {
       const bookId = await seedBookWithSeries(db, { title: 'Bloody Rose', seriesName: 'The Band', seriesPosition: 2, authorName: 'Nicholas Eames' });
       const [row] = await db.insert(series).values({ publicId: generatePublicId('sr'),
-        hardcoverSeriesId: 5523, name: 'The Band', normalizedName: 'the band', authorName: 'Cached Author', lastFetchedAt: new Date(),
+        hardcoverSeriesId: 5523, name: 'The Band', normalizedName: 'band', authorName: 'Cached Author', lastFetchedAt: new Date(),
       }).returning();
       await db.insert(seriesMembers).values({
         seriesId: row!.id, hardcoverBookId: 1002, slug: 'bloody', title: 'Bloody Rose', normalizedTitle: 'bloody rose', authorName: 'Cached Author', position: 2, source: 'hardcover',
@@ -390,7 +390,7 @@ describe('SeriesCardService — unit', () => {
     it('cached row with null hardcoverSeriesId falls through to a fresh resolve + persist', async () => {
       const bookId = await seedBookWithSeries(db, { title: 'Bloody Rose', seriesName: 'The Band', seriesPosition: 2, authorName: 'Nicholas Eames' });
       await db.insert(series).values({ publicId: generatePublicId('sr'),
-        hardcoverSeriesId: null, name: 'The Band', normalizedName: 'the band', authorName: null, lastFetchedAt: new Date(),
+        hardcoverSeriesId: null, name: 'The Band', normalizedName: 'band', authorName: null, lastFetchedAt: new Date(),
       });
       const fetchMock = mockFetchOnce(hardcoverSeriesPayload({
         id: 5523, name: 'The Band', author: 'Nicholas Eames', members: [{ position: 2, id: 1002, slug: 'bloody', title: 'Bloody Rose' }],
@@ -401,14 +401,14 @@ describe('SeriesCardService — unit', () => {
 
       expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(card!.hardcoverSeriesId).toBe(5523);
-      const persisted = await db.select().from(series).where(eq(series.normalizedName, 'the band'));
+      const persisted = await db.select().from(series).where(eq(series.normalizedName, 'band'));
       expect(persisted).toHaveLength(1);
       expect(persisted[0]!.hardcoverSeriesId).toBe(5523);
     });
 
     it('runScheduledRefresh takes the by-id path for a stale row with a hardcoverSeriesId', async () => {
       const [row] = await db.insert(series).values({ publicId: generatePublicId('sr'),
-        name: 'The Band', normalizedName: 'the band', hardcoverSeriesId: 5523, authorName: 'Old Author',
+        name: 'The Band', normalizedName: 'band', hardcoverSeriesId: 5523, authorName: 'Old Author',
         lastFetchedAt: new Date(Date.now() - 30 * 86_400_000),
       }).returning();
       const fetchMock = mockFetchOnce(hardcoverSeriesPayload({
@@ -428,7 +428,7 @@ describe('SeriesCardService — unit', () => {
 
     it('runScheduledRefresh resolves a null-id row via its lowest-books.id linked book', async () => {
       const [row] = await db.insert(series).values({ publicId: generatePublicId('sr'),
-        name: 'Shared Series', normalizedName: 'shared series', hardcoverSeriesId: null, authorName: null,
+        name: 'Shared Series', normalizedName: 'shared', hardcoverSeriesId: null, authorName: null,
         lastFetchedAt: new Date(Date.now() - 30 * 86_400_000),
       }).returning();
       // Distinct values expose whether the resolver selects the lowest books.id; reversing it changes request variables.
@@ -523,7 +523,7 @@ describe('SeriesCardService — unit', () => {
     it('re-fetches via GetSeriesMembersById when a cached hardcoverSeriesId exists', async () => {
       const bookId = await seedBookWithSeries(db, { title: 'Bloody Rose', seriesName: 'The Band', seriesPosition: 2, authorName: 'Nicholas Eames' });
       await db.insert(series).values({ publicId: generatePublicId('sr'),
-        hardcoverSeriesId: 5523, name: 'The Band', normalizedName: 'the band', authorName: 'Old Author', lastFetchedAt: new Date(0),
+        hardcoverSeriesId: 5523, name: 'The Band', normalizedName: 'band', authorName: 'Old Author', lastFetchedAt: new Date(0),
       });
       const fetchMock = mockFetchOnce(hardcoverSeriesPayload({
         id: 5523, name: 'The Band', author: 'New Author', members: [{ position: 1, id: 1001, slug: 'kings', title: 'Kings of the Wyld' }],

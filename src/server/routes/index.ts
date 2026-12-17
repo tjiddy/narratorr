@@ -29,6 +29,7 @@ import {
   CompanionEbookReconciler,
 } from '../services';
 import { backfillImportListAddLedger } from '../services/import-list-add-ledger-backfill.js';
+import { backfillSeriesIdentityFold } from '../services/series-identity-backfill.js';
 import { ImportService } from '../services/import.service.js';
 import { ImportOrchestrator } from '../services/import-orchestrator.js';
 import { DownloadOrchestrator } from '../services/download-orchestrator.js';
@@ -172,6 +173,9 @@ export async function createServices(db: Db, log: FastifyBaseLogger): Promise<Se
   // Awaited here, with the settings migrations, rather than in `runStartupRecovery`: that is
   // fire-and-forget AFTER `startJobs` arms the cron, so a backfill there races the first sync.
   await backfillImportListAddLedger(db, importListExclusion, log);
+
+  // Before the first card render: a legacy key re-resolves against Hardcover on every view.
+  await backfillSeriesIdentityFold(db, log);
 
   const { resolveProxyIp } = await import('@core/indexers/proxy.js');
   const { probeFfmpeg } = await import('@core/utils/audio-processor.js');

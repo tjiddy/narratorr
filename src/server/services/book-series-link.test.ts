@@ -50,7 +50,7 @@ describe('book-series-link', () => {
       await db.insert(series).values({ publicId: generatePublicId('sr'),
         hardcoverSeriesId: 5523,
         name: 'The Band',
-        normalizedName: 'the band',
+        normalizedName: 'band',
         authorName: 'Nicholas Eames',
         lastFetchedAt: new Date(),
       });
@@ -73,7 +73,7 @@ describe('book-series-link', () => {
       const [seedRow] = await db.insert(series).values({ publicId: generatePublicId('sr'),
         hardcoverSeriesId: 5523,
         name: 'The Band',
-        normalizedName: 'the band',
+        normalizedName: 'band',
         authorName: 'Nicholas Eames',
         lastFetchedAt: new Date(),
       }).returning();
@@ -154,7 +154,7 @@ describe('book-series-link', () => {
       await db.insert(series).values({ publicId: generatePublicId('sr'),
         hardcoverSeriesId: 5523,
         name: 'The Band',
-        normalizedName: 'the band',
+        normalizedName: 'band',
         authorName: 'Nicholas Eames',
         lastFetchedAt: new Date(),
       });
@@ -197,10 +197,10 @@ describe('book-series-link', () => {
     it('#2150 AC3/AC1: deletes the local rows, null-links the provider rows in OTHER series, and bumps their updated_at', async () => {
       const bookId = await seedBook('Bloody Rose');
       const [seriesA] = await db.insert(series).values({ publicId: generatePublicId('sr'),
-        name: 'Old Series', normalizedName: 'old series',
+        name: 'Old Series', normalizedName: 'old',
       }).returning();
       const [seriesB] = await db.insert(series).values({ publicId: generatePublicId('sr'),
-        hardcoverSeriesId: 77, name: 'Sibling Series', normalizedName: 'sibling series',
+        hardcoverSeriesId: 77, name: 'Sibling Series', normalizedName: 'sibling',
       }).returning();
       await db.insert(seriesMembers).values({
         seriesId: seriesA!.id, bookId, title: 'Bloody Rose', normalizedTitle: 'bloody rose', position: 9, source: 'local',
@@ -235,7 +235,7 @@ describe('book-series-link', () => {
     it('#2150 AC2: a provider row in the TARGET series keeps its book link and its timestamp', async () => {
       const bookId = await seedBook('Bloody Rose');
       const [target] = await db.insert(series).values({ publicId: generatePublicId('sr'),
-        hardcoverSeriesId: 5523, name: 'The Band', normalizedName: 'the band',
+        hardcoverSeriesId: 5523, name: 'The Band', normalizedName: 'band',
       }).returning();
       const stale = new Date('2020-01-01T00:00:00Z');
       const [row] = await db.insert(seriesMembers).values({
@@ -259,10 +259,10 @@ describe('book-series-link', () => {
     it('#2150 AC4: args=null deletes the local rows, null-links every provider row, and inserts nothing', async () => {
       const bookId = await seedBook('Bloody Rose');
       const [seriesA] = await db.insert(series).values({ publicId: generatePublicId('sr'),
-        name: 'Old Series', normalizedName: 'old series',
+        name: 'Old Series', normalizedName: 'old',
       }).returning();
       const [seriesB] = await db.insert(series).values({ publicId: generatePublicId('sr'),
-        hardcoverSeriesId: 77, name: 'Sibling Series', normalizedName: 'sibling series',
+        hardcoverSeriesId: 77, name: 'Sibling Series', normalizedName: 'sibling',
       }).returning();
       await db.insert(seriesMembers).values({
         seriesId: seriesA!.id, bookId, title: 'Bloody Rose', normalizedTitle: 'bloody rose', position: 9, source: 'local',
@@ -286,7 +286,7 @@ describe('book-series-link', () => {
       const bookId = await seedBook('Bloody Rose');
       const [seedRow] = await db.insert(series).values({ publicId: generatePublicId('sr'),
         name: 'Old Series',
-        normalizedName: 'old series',
+        normalizedName: 'old',
       }).returning();
       await db.insert(seriesMembers).values({
         seriesId: seedRow!.id,
@@ -316,7 +316,7 @@ describe('book-series-link', () => {
     it('#2150 F1: deletes every local row and null-links every provider row, with no series exempted', async () => {
       const bookId = await seedBook('Tress of the Emerald Sea');
       const [localSeries] = await db.insert(series).values({ publicId: generatePublicId('sr'),
-        name: 'The Cosmere', normalizedName: 'the cosmere',
+        name: 'The Cosmere', normalizedName: 'cosmere',
       }).returning();
       const [providerSeries] = await db.insert(series).values({ publicId: generatePublicId('sr'),
         hardcoverSeriesId: 4242, name: 'Secret Projects', normalizedName: 'secret projects',
@@ -351,7 +351,7 @@ describe('book-series-link', () => {
     it('#2150 F1: exempts no series — a provider row is unlinked even in the book\'s own current series', async () => {
       const bookId = await seedBook('Tress of the Emerald Sea');
       const [only] = await db.insert(series).values({ publicId: generatePublicId('sr'),
-        hardcoverSeriesId: 4242, name: 'The Cosmere', normalizedName: 'the cosmere',
+        hardcoverSeriesId: 4242, name: 'The Cosmere', normalizedName: 'cosmere',
       }).returning();
       const [row] = await db.insert(seriesMembers).values({
         seriesId: only!.id, bookId, hardcoverBookId: 9001, slug: 'tress', title: 'Tress of the Emerald Sea',

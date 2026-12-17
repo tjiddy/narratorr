@@ -1,12 +1,11 @@
 import type { HardcoverClient, HardcoverSearchCandidate, HardcoverSeriesData } from '@core/metadata/hardcover.js';
 import { diceCoefficient } from '@core/utils/similarity.js';
+import { SERIES_NAME_SUFFIXES } from '../utils/series-normalize.js';
 
 export const AUTHOR_OVERLAP_WEIGHT = 0.6;
 export const NAME_SIM_WEIGHT = 0.4;
 export const SCORE_THRESHOLD = 0.5;
 export const AUTHOR_OVERLAP_THRESHOLD = 0.5;
-
-const NORMALIZABLE_SUFFIXES = [' series', ' trilogy', ' saga', ' novella'];
 
 /**
  * Normalize Hardcover/Audible drift by removing leading articles and series suffixes in addition
@@ -20,7 +19,7 @@ export function normalizeSeriesNameForResolver(name: string): string {
     .replace(/\s+/g, ' ')
     .trim();
   if (normalized.startsWith('the ')) normalized = normalized.slice(4);
-  for (const suffix of NORMALIZABLE_SUFFIXES) {
+  for (const suffix of SERIES_NAME_SUFFIXES) {
     if (normalized.endsWith(suffix)) {
       normalized = normalized.slice(0, -suffix.length).trim();
       break;

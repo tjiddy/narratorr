@@ -5,8 +5,8 @@ import { buildSeriesNameTargets, seriesNameMatchesTargets } from './series-name-
 describe('series name targets (#2175)', () => {
   describe('buildSeriesNameTargets', () => {
     it('collapses spellings of one equivalence class onto a single normalized entry', () => {
-      const targets = buildSeriesNameTargets(['The Band', 'the band', '  The   Band ', 'the-band']);
-      expect([...targets.normalized]).toEqual(['the band']);
+      const targets = buildSeriesNameTargets(['The Band', 'the band', '  The   Band ', 'the-band', 'Band', 'The Band Series']);
+      expect([...targets.normalized]).toEqual(['band']);
       expect([...targets.exact]).toEqual([]);
     });
 
@@ -18,7 +18,7 @@ describe('series name targets (#2175)', () => {
 
     it('populates both arms when the name list mixes the two kinds', () => {
       const targets = buildSeriesNameTargets(['三体', 'The Band', 'THE BAND', '三体']);
-      expect([...targets.normalized]).toEqual(['the band']);
+      expect([...targets.normalized]).toEqual(['band']);
       expect([...targets.exact]).toEqual(['三体']);
     });
 
@@ -38,13 +38,16 @@ describe('series name targets (#2175)', () => {
       ['THE BAND', 'upper case'],
       ['  The   Band ', 'whitespace drift'],
       ['The_Band', 'punctuation drift'],
+      ['Band', 'a dropped leading article'],
+      ['The Band Series', 'a trailing series suffix'],
+      ['Band Saga', 'both at once'],
     ])('accepts %j (%s)', (spelling) => {
       expect(seriesNameMatchesTargets(targets, spelling)).toBe(true);
     });
 
     it.each([
       ['The Bands', 'a longer word'],
-      ['Band', 'a missing word'],
+      ['Brass Band', 'a different word'],
       ['', 'the empty string'],
       ['三体', 'an empty-normalizing name'],
     ])('rejects %j (%s)', (spelling) => {

@@ -11,7 +11,7 @@ function makeLeakyRow() {
     id: 7,
     publicId: 'sr_abc123',
     name: 'The Stormlight Archive',
-    normalizedName: 'the stormlight archive',
+    normalizedName: 'stormlight archive',
     hardcoverSeriesId: 12345,
     authorName: 'Brandon Sanderson',
     description: 'Epic fantasy series',
